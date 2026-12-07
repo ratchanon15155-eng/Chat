@@ -60,7 +60,7 @@ function fmt(t){return esc(t).replace(/\*(.+?)\*/g,'<i style="opacity:.75">$1</i
 function rp(t,c){return String(t||'').replace(/\{\{user\}\}/g,S.user||'คุณ').replace(/\{\{char\}\}/g,c.name)}
 function cc(){return S.chars.find(x=>x.id===cur)}
 function av(c,s){return c.avatar?`<img class="av" style="width:${s}px;height:${s}px" src="${c.avatar}">`:`<div class="av" style="width:${s}px;height:${s}px;font-size:${s/2}px">${esc((c.name||'?')[0])}</div>`}
-function top(t,back,btns,avh){
+function hdr(t,back,btns,avh){
   $('hl').innerHTML=back?`<button class="ib" onclick="${back}">‹</button>`:'';
   $('t').innerHTML=(avh||'')+'<span>'+esc(t)+'</span>';
   $('hb').innerHTML=btns||'';
@@ -68,13 +68,13 @@ function top(t,back,btns,avh){
 
 function home(){
   cur=null;$('bar').style.display='none';$('main').style.background='';
-  top('ตัวละคร','','<button class="ib" onclick="edit()">＋</button><button class="ib" onclick="settings()">⚙</button>');
+  hdr('ตัวละคร','','<button class="ib" onclick="edit()">＋</button><button class="ib" onclick="settings()">⚙</button>');
   $('main').innerHTML=S.chars.map(c=>`<div class="card row" onclick="openChat('${c.id}')">${av(c,56)}<div><b>${esc(c.name)}</b><div class="sub">${esc((c.tagline||c.persona||'').slice(0,80))}</div></div></div>`).join('')||'<p class="sub">ยังไม่มีตัวละคร กด ＋ มุมขวาบน</p>';
 }
 
 function settings(){
   $('bar').style.display='none';$('main').style.background='';
-  top('ตั้งค่า','home()','');
+  hdr('ตั้งค่า','home()','');
   $('main').innerHTML=`<div class="card"><label style="margin-top:0">Gemini API key (เก็บในเครื่องนี้เท่านั้น)</label><input id="k" type="password" value="${esc(S.key)}"><label>ชื่อของคุณ ({{user}})</label><input id="u" value="${esc(S.user)}"><label>ชื่อโมเดล</label><input id="m" value="${esc(S.model)}"></div><button class="pb" onclick="S.key=$('k').value.trim();S.user=$('u').value.trim();S.model=$('m').value.trim()||'gemini-2.5-flash';save();home()">บันทึก</button>`;
 }
 
@@ -83,7 +83,7 @@ const F=[['n','name'],['ag','age'],['jb','job'],['tg','tags'],['tl','tagline'],[
 function edit(id){
   D=id?{...S.chars.find(x=>x.id===id)}:{gender:''};EID=id||'';
   $('bar').style.display='none';$('main').style.background='';
-  top(id?'แก้ตัวละคร':'สร้างตัวละคร','home()','');
+  hdr(id?'แก้ตัวละคร':'สร้างตัวละคร','home()','');
   const fl=(i,k,l,r,ph)=>`<label>${l}</label>`+(r?`<textarea id="${i}" rows="${r}" placeholder="${ph||''}">${esc(D[k])}</textarea>`:`<input id="${i}" value="${esc(D[k])}" placeholder="${ph||''}">`);
   const chips=(i)=>`<div><button class="chip" onclick="ins('${i}','*action*')">*action*</button><button class="chip" onclick="ins('${i}','{{user}}')">{{user}}</button><button class="chip" onclick="ins('${i}','{{char}}')">{{char}}</button></div>`;
   $('main').innerHTML=
@@ -148,7 +148,7 @@ function openChat(id){
 
 function render(){
   const c=cc();const m=S.chats[cur]||[];
-  top(c.name,'home()',`<button class="ib" onclick="edit('${cur}')">✎</button><button class="ib" onclick="reset()">↻</button>`,av(c,38));
+  hdr(c.name,'home()',`<button class="ib" onclick="edit('${cur}')">✎</button><button class="ib" onclick="reset()">↻</button>`,av(c,38));
   $('main').style.background=c.bg?`linear-gradient(rgba(0,0,0,.62),rgba(0,0,0,.62)),url("${c.bg}") center/cover fixed`:'';
   const tags=(c.tags||'').split(/[,，]/).map(x=>x.trim());
   let h=`<div class="intro">${av(c,120)}<h2>${esc(c.name)}</h2><div class="pills">${[c.job,c.age,...tags].filter(Boolean).map(x=>`<span>${esc(x)}</span>`).join('')}</div>${c.tagline?`<div class="sub">${esc(c.tagline)}</div>`:''}</div>`;
@@ -203,4 +203,4 @@ $('in').addEventListener('keydown',e=>{if(e.key==='Enter')send()});
 home();
 </script>
 </body>
-  </html>
+                                                                                                                               </html>
