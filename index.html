@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Char Chat</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg">
+<meta name="theme-color" content="#161617">
+<script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js')</script>
+<style>
+:root{--p:#f0879f;--bg:#0e0e0f;--c:#2a2a2b;--i:#3d3d3f}
+*{box-sizing:border-box}
+body{margin:0;font-family:sans-serif;background:var(--bg);color:#eee;height:100dvh;display:flex;flex-direction:column}
+header{display:flex;align-items:center;gap:6px;padding:8px 10px;background:#161617;min-height:56px}
+#t{flex:1;font-weight:bold;font-size:17px;display:flex;align-items:center;gap:8px;overflow:hidden;white-space:nowrap}
+#t span{overflow:hidden;text-overflow:ellipsis}
+button{font-family:inherit;border:0;cursor:pointer}
+.ib{background:none;color:var(--p);font-size:24px;padding:4px 8px}
+.pb{background:var(--p);color:#fff;border-radius:14px;padding:14px;width:100%;font-size:17px;font-weight:bold}
+.rb{background:none;border:1px solid #a55;color:#e88;border-radius:14px;padding:12px;width:100%;margin-top:10px}
+.ob{background:none;border:1px solid #666;color:#ddd;border-radius:12px;padding:10px 0;flex:1}
+.ob.on{border-color:var(--p);color:var(--p)}
+.chip{background:#1b1b1c;color:var(--p);border-radius:10px;padding:6px 10px;margin:4px 6px 0 0;font-style:italic}
+input,textarea{width:100%;background:var(--i);color:#eee;border:0;border-radius:10px;padding:12px;font-size:15px;margin:6px 0 2px;font-family:inherit}
+label{display:block;font-weight:bold;margin-top:14px;color:#ccc}
+#main{flex:1;overflow-y:auto;padding:12px}
+details{background:var(--c);border-radius:16px;margin-bottom:12px;padding:0 14px 14px}
+summary{font-weight:bold;font-size:17px;padding:14px 0}
+.card{background:var(--c);border-radius:14px;padding:12px;margin-bottom:10px}
+.row{display:flex;gap:12px;align-items:center}
+.sub{opacity:.6;font-size:13px;margin-top:3px}
+.av{border-radius:50%;object-fit:cover;background:#fde0ea;color:#c24b6b;display:flex;align-items:center;justify-content:center;flex:none}
+.gs{display:flex;gap:8px;margin-top:6px}
+.pick{background:#fde0ea;color:#c24b6b;display:flex;align-items:center;justify-content:center;margin:8px auto;cursor:pointer;background-size:cover;background-position:center}
+.intro{text-align:center;margin:10px 0 14px;display:flex;flex-direction:column;align-items:center}
+.intro h2{margin:10px 0 6px}
+.pills span{display:inline-block;border:1px solid var(--p);border-radius:12px;padding:4px 12px;margin:3px;font-size:14px}
+.bub{max-width:88%;padding:10px 14px;border-radius:16px;margin:8px 0;white-space:pre-wrap;line-height:1.5}
+.b{background:rgba(32,32,34,.93)}
+.u{background:rgba(217,101,127,.95);margin-left:auto}
+#bar{display:flex;gap:8px;padding:10px;background:#161617;align-items:center}
+#bar input{margin:0;flex:1;border-radius:22px;padding:12px 16px}
+.send{background:none;color:var(--p);font-size:28px;padding:0 6px}
+.pbar{position:sticky;bottom:-12px;background:linear-gradient(transparent,var(--bg) 30%);padding:14px 0 4px}
+</style>
+</head>
+<body>
+<header><span id="hl"></span><div id="t"></div><span id="hb"></span></header>
+<div id="main"></div>
+<div id="bar" style="display:none"><input id="in" placeholder="พิมพ์ข้อความ..."><button class="send" onclick="send()">➤</button></div>
+<script>
+let S;try{S=JSON.parse(localStorage.getItem('cc')||'{}')}catch(e){S={}}
+S.chars=S.chars||[];S.chats=S.chats||{};S.key=S.key||'';S.model=S.model||'gemini-2.5-flash';S.user=S.user||'';
+function save(){try{localStorage.setItem('cc',JSON.stringify(S));return true}catch(e){alert('บันทึกไม่ได้ พื้นที่เต็ม ลองใช้รูปที่เล็กลง');return false}}
+const $=id=>document.getElementById(id);
+let cur=null,D={},EID='';
+function esc(t){return String(t==null?'':t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+function fmt(t){return esc(t).replace(/\*(.+?)\*/g,'<i style="opacity:.75">$1</i>')}
+function rp(t,c){return String(t||'').replace(/\{\{user\}\}/g,S.user||'คุณ').replace(/\{\{char\}\}/g,c.name)}
+function cc(){return S.chars.find(x=>x.id===cur)}
+function av(c,s){return c.avatar?`<img class="av" style="width:${s}px;height:${s}px" src="${c.avatar}">`:`<div class="av" style="width:${s}px;height:${s}px;font-size:${s/2}px">${esc((c.name||'?')[0])}</div>`}
+function top(t,back,btns,avh){
+  $('hl').innerHTML=back?`<button class="ib" onclick="${back}">‹</button>`:'';
+  $('t').innerHTML=(avh||'')+'<span>'+esc(t)+'</span>';
+  $('hb').innerHTML=btns||'';
+}
+
+function home(){
+  cur=null;$('bar').style.display='none';$('main').style.background='';
+  top('ตัวละคร','','<button class="ib" onclick="edit()">＋</button><button class="ib" onclick="settings()">⚙</button>');
+  $('main').innerHTML=S.chars.map(c=>`<div class="card row" onclick="openChat('${c.id}')">${av(c,56)}<div><b>${esc(c.name)}</b><div class="sub">${esc((c.tagline||c.persona||'').slice(0,80))}</div></div></div>`).join('')||'<p class="sub">ยังไม่มีตัวละคร กด ＋ มุมขวาบน</p>';
+}
+
+function settings(){
+  $('bar').style.display='none';$('main').style.background='';
+  top('ตั้งค่า','home()','');
+  $('main').innerHTML=`<div class="card"><label style="margin-top:0">Gemini API key (เก็บในเครื่องนี้เท่านั้น)</label><input id="k" type="password" value="${esc(S.key)}"><label>ชื่อของคุณ ({{user}})</label><input id="u" value="${esc(S.user)}"><label>ชื่อโมเดล</label><input id="m" value="${esc(S.model)}"></div><button class="pb" onclick="S.key=$('k').value.trim();S.user=$('u').value.trim();S.model=$('m').value.trim()||'gemini-2.5-flash';save();home()">บันทึก</button>`;
+}
+
+const F=[['n','name'],['ag','age'],['jb','job'],['tg','tags'],['tl','tagline'],['nt','note'],['it','intro'],['pe','persona'],['sc','scene'],['gr','greet'],['up','userp'],['st','style'],['lf','life']];
+
+function edit(id){
+  D=id?{...S.chars.find(x=>x.id===id)}:{gender:''};EID=id||'';
+  $('bar').style.display='none';$('main').style.background='';
+  top(id?'แก้ตัวละคร':'สร้างตัวละคร','home()','');
+  const fl=(i,k,l,r,ph)=>`<label>${l}</label>`+(r?`<textarea id="${i}" rows="${r}" placeholder="${ph||''}">${esc(D[k])}</textarea>`:`<input id="${i}" value="${esc(D[k])}" placeholder="${ph||''}">`);
+  const chips=(i)=>`<div><button class="chip" onclick="ins('${i}','*action*')">*action*</button><button class="chip" onclick="ins('${i}','{{user}}')">{{user}}</button><button class="chip" onclick="ins('${i}','{{char}}')">{{char}}</button></div>`;
+  $('main').innerHTML=
+   `<details open><summary>การตั้งค่าพื้นฐาน (1/5)</summary>`+fl('n','name','ชื่อตัวละคร *',0,'กรอกชื่อตัวละคร')
+   +`<label>อวาตาร์</label><div id="avp" class="pick" style="width:150px;height:150px;border-radius:50%" onclick="pick('avatar',256)"></div>`
+   +`<label>เพศ</label><div class="gs"><button class="ob" id="g-ชาย" onclick="sg('ชาย')">ชาย</button><button class="ob" id="g-หญิง" onclick="sg('หญิง')">หญิง</button><button class="ob" id="g-อื่นๆ" onclick="sg('อื่นๆ')">อื่นๆ</button></div>`
+   +fl('ag','age','อายุ',0,'เช่น 18-20')+fl('jb','job','อาชีพ',0,'เช่น ฮีโร่ศาลเตี้ย')
+   +fl('tg','tags','แท็ก (คั่นด้วย , )',0,'เช่น ฮีโร่, นักสู้')
+   +fl('tl','tagline','แท็กไลน์',2,'ประโยคประจำตัวสั้นๆ')+fl('nt','note','บันทึกจากผู้สร้าง',3)
+   +`<label>การตั้งค่าพื้นหลังแชท</label><div id="bgp" class="pick" style="width:150px;height:150px;border-radius:14px;font-size:14px" onclick="pick('bg',900)">แตะเลือกรูป</div></details>`
+   +`<details open><summary>ข้อมูลสาธารณะ (2/5)</summary>`+fl('it','intro','เทมเพลต',5,'บทนำน่าดึงดูดว่าตัวละครนี้คือใคร')+`</details>`
+   +`<details open><summary>บุคลิกภาพ (3/5)</summary>`+fl('pe','persona','เทมเพลต',8,'อธิบายบุคลิกภาพ ชอบ/ไม่ชอบ ความสัมพันธ์กับผู้ใช้ ความลับ ฯลฯ')+`</details>`
+   +`<details open><summary>บทสนทนาเปิดเรื่อง (4/5)</summary>`+fl('sc','scene','ฉากหลัง',4,'เวลา สถานที่ และบรรยากาศของฉาก')+fl('gr','greet','ประโยคแรก *',5,'ให้ตัวละครกล่าวประโยคแรกในบทบาทของตนเอง')+chips('gr')+`</details>`
+   +`<details open><summary>การตั้งค่าขั้นสูง (5/5)</summary>`+fl('up','userp','ตัวตนของผู้ใช้',3,'อธิบายตัวตนของคุณในเรื่อง')+fl('st','style','สไตล์การพูด',4,'รูปแบบการพูด คำติดปาก โทนการสื่อสาร')+fl('lf','life','ประสบการณ์ชีวิต',4,'เหตุการณ์สำคัญในอดีตที่ส่งผลต่อตัวละคร')+`</details>`
+   +`<div class="pbar"><button class="pb" onclick="saveChar()">${id?'บันทึก':'สร้าง'}</button>`+(id?`<button class="rb" onclick="delChar('${id}')">ลบตัวละคร</button>`:'')+`</div>`;
+  paint();
+}
+
+function paint(){
+  const a=$('avp'),b=$('bgp');
+  if(a){a.style.backgroundImage=D.avatar?`url("${D.avatar}")`:'';a.textContent=D.avatar?'':'＋ รูป'}
+  if(b){b.style.backgroundImage=D.bg?`url("${D.bg}")`:'';b.textContent=D.bg?'':'แตะเลือกรูป'}
+  ['ชาย','หญิง','อื่นๆ'].forEach(g=>$('g-'+g)&&$('g-'+g).classList.toggle('on',D.gender===g));
+}
+function sg(g){D.gender=D.gender===g?'':g;paint()}
+function ins(id,t){const e=$(id);e.setRangeText(t,e.selectionStart,e.selectionEnd,'end');e.focus()}
+
+function pick(field,max){
+  const f=document.createElement('input');f.type='file';f.accept='image/*';
+  f.onchange=()=>{
+    const file=f.files[0];if(!file)return;
+    const img=new Image(),u=URL.createObjectURL(file);
+    img.onload=()=>{
+      const s=Math.min(1,max/Math.max(img.width,img.height));
+      const cv=document.createElement('canvas');cv.width=Math.round(img.width*s);cv.height=Math.round(img.height*s);
+      cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);
+      D[field]=cv.toDataURL('image/jpeg',.7);URL.revokeObjectURL(u);paint();
+    };
+    img.src=u;
+  };
+  f.click();
+}
+
+function saveChar(){
+  F.forEach(([i,k])=>{D[k]=$(i).value.trim()});
+  if(!D.name){alert('ใส่ชื่อตัวละครก่อน');$('n').focus();return}
+  if(EID){const i=S.chars.findIndex(x=>x.id===EID);S.chars[i]={...S.chars[i],...D}}
+  else{S.chars.push({...D,id:Date.now().toString(36)})}
+  if(save())home();
+}
+
+function delChar(id){
+  if(!confirm('ลบตัวละครนี้และแชททั้งหมด?'))return;
+  S.chars=S.chars.filter(x=>x.id!==id);delete S.chats[id];save();home();
+}
+
+function openChat(id){
+  cur=id;const c=cc();
+  if(!S.chats[id]||!S.chats[id].length){S.chats[id]=c.greet?[{r:'model',t:rp(c.greet,c)}]:[]}
+  save();render();
+}
+
+function render(){
+  const c=cc();const m=S.chats[cur]||[];
+  top(c.name,'home()',`<button class="ib" onclick="edit('${cur}')">✎</button><button class="ib" onclick="reset()">↻</button>`,av(c,38));
+  $('main').style.background=c.bg?`linear-gradient(rgba(0,0,0,.62),rgba(0,0,0,.62)),url("${c.bg}") center/cover fixed`:'';
+  const tags=(c.tags||'').split(/[,，]/).map(x=>x.trim());
+  let h=`<div class="intro">${av(c,120)}<h2>${esc(c.name)}</h2><div class="pills">${[c.job,c.age,...tags].filter(Boolean).map(x=>`<span>${esc(x)}</span>`).join('')}</div>${c.tagline?`<div class="sub">${esc(c.tagline)}</div>`:''}</div>`;
+  if(c.scene)h+=`<div class="bub b"><b>ฉากหลัง:</b> ${fmt(rp(c.scene,c))}</div>`;
+  h+=m.map(x=>`<div class="bub ${x.r==='user'?'u':'b'}">${fmt(x.t)}</div>`).join('');
+  $('main').innerHTML=h;$('bar').style.display='flex';
+  $('main').scrollTop=$('main').scrollHeight;
+}
+
+function reset(){
+  if(!confirm('เริ่มแชทใหม่?'))return;
+  S.chats[cur]=[];openChat(cur);
+}
+
+function sys(c){
+  const u=S.user||'ผู้ใช้';
+  return rp([
+    `คุณคือตัวละครชื่อ ${c.name} กำลังสนทนากับ ${u}`,
+    c.gender&&'เพศ: '+c.gender,c.age&&'อายุ: '+c.age,c.job&&'อาชีพ: '+c.job,
+    c.intro&&'ข้อมูลทั่วไป: '+c.intro,c.persona&&'บุคลิกภาพ: '+c.persona,
+    c.style&&'สไตล์การพูด: '+c.style,c.life&&'ประสบการณ์ชีวิต: '+c.life,
+    c.scene&&'ฉากหลังของเรื่อง: '+c.scene,c.userp&&`ตัวตนของ ${u}: `+c.userp,
+    'กติกา: ตอบในบทบาทตัวละครนี้ตลอด ห้ามหลุดบทหรือบอกว่าเป็น AI ใช้ *ข้อความในดอกจัน* เขียนท่าทางหรือการกระทำ ตอบความยาวพอเหมาะแบบโรลเพลย์แชท ใช้ภาษาเดียวกับที่ผู้ใช้พิมพ์'
+  ].filter(Boolean).join('\n'),c);
+}
+
+async function send(){
+  const i=$('in');const t=i.value.trim();if(!t)return;
+  if(!S.key){alert('ใส่ API key ที่ปุ่ม ⚙ หน้าแรกก่อน');return}
+  const id=cur,c=cc(),m=S.chats[id];
+  m.push({r:'user',t});i.value='';
+  m.push({r:'model',t:'...'});render();
+  let out,ok=false;
+  try{
+    const hist=m.slice(0,-1);
+    while(hist.length&&hist[0].r==='model')hist.shift();
+    const body={systemInstruction:{parts:[{text:sys(c)}]},contents:hist.map(x=>({role:x.r,parts:[{text:x.t}]}))};
+    const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+S.model+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':S.key},body:JSON.stringify(body)});
+    const j=await r.json();
+    if(r.ok){
+      out=((j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts)||[]).map(p=>p.text).join('');
+      ok=!!out;if(!ok)out='ไม่มีคำตอบ ลองพิมพ์ใหม่';
+    }else out='ผิดพลาด ('+r.status+'): '+((j.error&&j.error.message)||'').slice(0,200);
+  }catch(e){out='เชื่อมต่อไม่สำเร็จ: '+e.message}
+  if(ok){m[m.length-1]={r:'model',t:out}}
+  else{m.pop();m.pop()}
+  save();
+  if(cur===id){render();if(!ok){$('in').value=t;alert(out)}}
+}
+
+$('in').addEventListener('keydown',e=>{if(e.key==='Enter')send()});
+home();
+</script>
+</body>
+  </html>
