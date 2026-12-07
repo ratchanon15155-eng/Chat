@@ -19,6 +19,7 @@ button{font-family:inherit;border:0;cursor:pointer}
 .ib{background:none;color:var(--p);font-size:24px;padding:4px 8px}
 .pb{background:var(--p);color:#fff;border-radius:14px;padding:14px;width:100%;font-size:17px;font-weight:bold}
 .rb{background:none;border:1px solid #a55;color:#e88;border-radius:14px;padding:12px;width:100%;margin-top:10px}
+.db{background:none;border:1px solid var(--p);color:var(--p);border-radius:14px;padding:12px;width:100%;margin-top:10px}
 .ob{background:none;border:1px solid #666;color:#ddd;border-radius:12px;padding:10px 0;flex:1}
 .ob.on{border-color:var(--p);color:var(--p)}
 .chip{background:#1b1b1c;color:var(--p);border-radius:10px;padding:6px 10px;margin:4px 6px 0 0;font-style:italic}
@@ -52,6 +53,7 @@ summary{font-weight:bold;font-size:17px;padding:14px 0}
 <script>
 let S;try{S=JSON.parse(localStorage.getItem('cc')||'{}')}catch(e){S={}}
 S.chars=S.chars||[];S.chats=S.chats||{};S.key=S.key||'';S.model=S.model||'gemini-2.5-flash';S.model2=S.model2||'';S.user=S.user||'';
+const MEM=100;
 function save(){try{localStorage.setItem('cc',JSON.stringify(S));return true}catch(e){alert('บันทึกไม่ได้ พื้นที่เต็ม ลองใช้รูปที่เล็กลง');return false}}
 const $=id=>document.getElementById(id);
 let cur=null,D={},EID='',busy=false;
@@ -75,7 +77,7 @@ function home(){
 function settings(){
   $('bar').style.display='none';$('main').style.background='';
   hdr('ตั้งค่า','home()','');
-  $('main').innerHTML=`<div class="card"><label style="margin-top:0">Gemini API key (เก็บในเครื่องนี้เท่านั้น)</label><input id="k" type="password" value="${esc(S.key)}"><label>ชื่อของคุณ ({{user}})</label><input id="u" value="${esc(S.user)}"><label>โมเดลหลัก (ตัวพิมพ์เล็ก ขีดกลาง ไม่มีเว้นวรรค)</label><input id="m" value="${esc(S.model)}"><label>โมเดลสำรอง (ใช้เมื่อตัวหลักขึ้น 404/429/503)</label><input id="m2" value="${esc(S.model2)}" placeholder="เช่น gemini-2.5-flash"></div><button class="pb" onclick="S.key=$('k').value.trim();S.user=$('u').value.trim();S.model=$('m').value.trim()||'gemini-2.5-flash';S.model2=$('m2').value.trim();save();home()">บันทึก</button>`;
+  $('main').innerHTML=`<div class="card"><label style="margin-top:0">Gemini API key (เก็บในเครื่องนี้เท่านั้น)</label><input id="k" type="password" value="${esc(S.key)}"><label>ชื่อของคุณ ({{user}})</label><input id="u" value="${esc(S.user)}"><label>โมเดลหลัก (ตัวพิมพ์เล็ก ขีดกลาง ไม่มีเว้นวรรค)</label><input id="m" value="${esc(S.model)}"><label>โมเดลสำรอง (ใช้แทนเมื่อตัวหลักขึ้น 404/429/503 ในแชทเดิม เห็นประวัติเดียวกัน)</label><input id="m2" value="${esc(S.model2)}" placeholder="เช่น gemini-2.5-flash"></div><button class="pb" onclick="S.key=$('k').value.trim();S.user=$('u').value.trim();S.model=$('m').value.trim()||'gemini-2.5-flash';S.model2=$('m2').value.trim();save();home()">บันทึก</button>`;
 }
 
 const F=[['n','name'],['ag','age'],['jb','job'],['tg','tags'],['tl','tagline'],['nt','note'],['it','intro'],['pe','persona'],['sc','scene'],['gr','greet'],['up','userp'],['st','style'],['lf','life']];
@@ -98,7 +100,7 @@ function edit(id){
    +`<details open><summary>บุคลิกภาพ (3/5)</summary>`+fl('pe','persona','เทมเพลต',8,'อธิบายบุคลิกภาพ ชอบ/ไม่ชอบ ความสัมพันธ์กับผู้ใช้ ความลับ ฯลฯ')+`</details>`
    +`<details open><summary>บทสนทนาเปิดเรื่อง (4/5)</summary>`+fl('sc','scene','ฉากหลัง',4,'เวลา สถานที่ และบรรยากาศของฉาก')+fl('gr','greet','ประโยคแรก *',5,'ให้ตัวละครกล่าวประโยคแรกในบทบาทของตนเอง')+chips('gr')+`</details>`
    +`<details open><summary>การตั้งค่าขั้นสูง (5/5)</summary>`+fl('up','userp','ตัวตนของผู้ใช้',3,'อธิบายตัวตนของคุณในเรื่อง')+fl('st','style','สไตล์การพูด',4,'รูปแบบการพูด คำติดปาก โทนการสื่อสาร')+fl('lf','life','ประสบการณ์ชีวิต',4,'เหตุการณ์สำคัญในอดีตที่ส่งผลต่อตัวละคร')+`</details>`
-   +`<div class="pbar"><button class="pb" onclick="saveChar()">${id?'บันทึก':'สร้าง'}</button>`+(id?`<button class="rb" onclick="delChar('${id}')">ลบตัวละคร</button>`:'')+`</div>`;
+   +`<div class="pbar"><button class="pb" onclick="saveChar()">${id?'บันทึก':'สร้าง'}</button>`+(id?`<button class="db" onclick="dup('${id}')">ทำสำเนา (พร้อมแชทเก่า)</button><button class="rb" onclick="delChar('${id}')">ลบตัวละคร</button>`:'')+`</div>`;
   paint();
 }
 
@@ -135,6 +137,14 @@ function saveChar(){
   if(save())home();
 }
 
+function dup(id){
+  const c=S.chars.find(x=>x.id===id);if(!c)return;
+  const nid=Date.now().toString(36);
+  S.chars.push({...c,id:nid,name:c.name+' (สำเนา)'});
+  S.chats[nid]=JSON.parse(JSON.stringify(S.chats[id]||[]));
+  if(save())home();
+}
+
 function delChar(id){
   if(!confirm('ลบตัวละครนี้และแชททั้งหมด?'))return;
   S.chars=S.chars.filter(x=>x.id!==id);delete S.chats[id];save();home();
@@ -159,7 +169,7 @@ function render(){
 }
 
 function reset(){
-  if(!confirm('เริ่มแชทใหม่?'))return;
+  if(!confirm('เริ่มแชทใหม่? ข้อความเก่าจะถูกล้าง'))return;
   S.chats[cur]=[];openChat(cur);
 }
 
@@ -171,7 +181,8 @@ function sys(c){
     c.intro&&'ข้อมูลทั่วไป: '+c.intro,c.persona&&'บุคลิกภาพ: '+c.persona,
     c.style&&'สไตล์การพูด: '+c.style,c.life&&'ประสบการณ์ชีวิต: '+c.life,
     c.scene&&'ฉากหลังของเรื่อง: '+c.scene,c.userp&&`ตัวตนของ ${u}: `+c.userp,
-    'กติกา: ตอบในบทบาทตัวละครนี้ตลอด ห้ามหลุดบทหรือบอกว่าเป็น AI ใช้ *ข้อความในดอกจัน* เขียนท่าทางหรือการกระทำ ตอบความยาวพอเหมาะแบบโรลเพลย์แชท ใช้ภาษาเดียวกับที่ผู้ใช้พิมพ์'
+    c.greet&&'ประโยคแรกที่คุณพูดเปิดแชทนี้: '+c.greet,
+    'กติกา: ตอบในบทบาทตัวละครนี้ตลอด ห้ามหลุดบทหรือบอกว่าเป็น AI จำเรื่องที่คุยกันมาและตอบให้ต่อเนื่อง ใช้ *ข้อความในดอกจัน* เขียนท่าทางหรือการกระทำ ตอบความยาวพอเหมาะแบบโรลเพลย์แชท ใช้ภาษาเดียวกับที่ผู้ใช้พิมพ์'
   ].filter(Boolean).join('\n'),c);
 }
 
@@ -199,7 +210,7 @@ async function send(){
   m.push({r:'model',t:'...'});render();
   let out='',ok=false;const errs=[];
   try{
-    const hist=m.slice(0,-1).slice(-20);
+    const hist=m.slice(0,-1).slice(-MEM);
     while(hist.length&&hist[0].r==='model')hist.shift();
     const body={systemInstruction:{parts:[{text:sys(c)}]},contents:hist.map(x=>({role:x.r,parts:[{text:x.t}]}))};
     const models=[S.model,S.model2].filter((x,k,a)=>x&&a.indexOf(x)===k);
@@ -229,4 +240,4 @@ $('in').addEventListener('keydown',e=>{if(e.key==='Enter')send()});
 home();
 </script>
 </body>
-</html>
+  </html>
