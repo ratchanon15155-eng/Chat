@@ -23,7 +23,7 @@ button{font-family:inherit;border:0;cursor:pointer}
 .ob{background:none;border:1px solid #666;color:#ddd;border-radius:12px;padding:10px 0;flex:1}
 .ob.on{border-color:var(--p);color:var(--p)}
 .chip{background:#1b1b1c;color:var(--p);border-radius:10px;padding:6px 10px;margin:4px 6px 0 0;font-style:italic}
-input,textarea{width:100%;background:var(--i);color:#eee;border:0;border-radius:10px;padding:12px;font-size:15px;margin:6px 0 2px;font-family:inherit}
+input,textarea,select{width:100%;background:var(--i);color:#eee;border:0;border-radius:10px;padding:12px;font-size:15px;margin:6px 0 2px;font-family:inherit}
 label{display:block;font-weight:bold;margin-top:14px;color:#ccc}
 #main{flex:1;overflow-y:auto;padding:12px}
 details{background:var(--c);border-radius:16px;margin-bottom:12px;padding:0 14px 14px}
@@ -52,14 +52,17 @@ summary{font-weight:bold;font-size:17px;padding:14px 0}
 <div id="bar" style="display:none"><input id="in" placeholder="พิมพ์ข้อความ..."><button class="send" onclick="send()">➤</button></div>
 <script>
 let S;try{S=JSON.parse(localStorage.getItem('cc')||'{}')}catch(e){S={}}
-S.chars=S.chars||[];S.chats=S.chats||{};S.key=S.key||'';S.model=S.model||'gemini-2.5-flash';S.model2=S.model2||'';S.user=S.user||'';
+S.chars=S.chars||[];S.chats=S.chats||{};S.key=S.key||'';S.model=S.model||'gemini-3.5-flash';S.model2=S.model2||'';S.user=S.user||'';
+S.personas=S.personas||[];S.persona=S.persona||'';
+if(!S.personas.length&&S.user){S.personas.push({id:'p0',name:S.user,note:'',gender:'',about:'',avatar:''});S.persona='p0'}
 const MEM=100;
 function save(){try{localStorage.setItem('cc',JSON.stringify(S));return true}catch(e){alert('บันทึกไม่ได้ พื้นที่เต็ม ลองใช้รูปที่เล็กลง');return false}}
 const $=id=>document.getElementById(id);
-let cur=null,D={},EID='',busy=false;
+let cur=null,D={},EID='',PID='',busy=false;
 function esc(t){return String(t==null?'':t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 function fmt(t){return esc(t).replace(/\*(.+?)\*/g,'<i style="opacity:.75">$1</i>')}
-function rp(t,c){return String(t||'').replace(/\{\{user\}\}/g,S.user||'คุณ').replace(/\{\{char\}\}/g,c.name)}
+function P(c){const id=(c&&c.pid)||S.persona;return S.personas.find(x=>x.id===id)||S.personas.find(x=>x.id===S.persona)||{}}
+function rp(t,c){return String(t||'').replace(/\{\{user\}\}/g,P(c).name||'คุณ').replace(/\{\{char\}\}/g,c.name)}
 function cc(){return S.chars.find(x=>x.id===cur)}
 function av(c,s){return c.avatar?`<img class="av" style="width:${s}px;height:${s}px" src="${c.avatar}">`:`<div class="av" style="width:${s}px;height:${s}px;font-size:${s/2}px">${esc((c.name||'?')[0])}</div>`}
 function hdr(t,back,btns,avh){
@@ -70,17 +73,53 @@ function hdr(t,back,btns,avh){
 
 function home(){
   cur=null;$('bar').style.display='none';$('main').style.background='';
-  hdr('ตัวละคร','','<button class="ib" onclick="edit()">＋</button><button class="ib" onclick="settings()">⚙</button>');
+  hdr('ตัวละคร','','<button class="ib" onclick="edit()">＋</button><button class="ib" onclick="personas()">👤</button><button class="ib" onclick="settings()">⚙</button>');
   $('main').innerHTML=S.chars.map(c=>`<div class="card row" onclick="openChat('${c.id}')">${av(c,56)}<div><b>${esc(c.name)}</b><div class="sub">${esc((c.tagline||c.persona||'').slice(0,80))}</div></div></div>`).join('')||'<p class="sub">ยังไม่มีตัวละคร กด ＋ มุมขวาบน</p>';
 }
 
 function settings(){
   $('bar').style.display='none';$('main').style.background='';
   hdr('ตั้งค่า','home()','');
-  $('main').innerHTML=`<div class="card"><label style="margin-top:0">Gemini API key (เก็บในเครื่องนี้เท่านั้น)</label><input id="k" type="password" value="${esc(S.key)}"><label>ชื่อของคุณ ({{user}})</label><input id="u" value="${esc(S.user)}"><label>โมเดลหลัก (ตัวพิมพ์เล็ก ขีดกลาง ไม่มีเว้นวรรค)</label><input id="m" value="${esc(S.model)}"><label>โมเดลสำรอง (ใช้แทนเมื่อตัวหลักขึ้น 404/429/503 ในแชทเดิม เห็นประวัติเดียวกัน)</label><input id="m2" value="${esc(S.model2)}" placeholder="เช่น gemini-2.5-flash"></div><button class="pb" onclick="S.key=$('k').value.trim();S.user=$('u').value.trim();S.model=$('m').value.trim()||'gemini-2.5-flash';S.model2=$('m2').value.trim();save();home()">บันทึก</button>`;
+  $('main').innerHTML=`<div class="card"><label style="margin-top:0">Gemini API key (เก็บในเครื่องนี้เท่านั้น)</label><input id="k" type="password" value="${esc(S.key)}"><label>โมเดลหลัก (ตัวพิมพ์เล็ก ขีดกลาง ไม่มีเว้นวรรค อย่าเว้นว่าง)</label><input id="m" value="${esc(S.model)}"><label>โมเดลสำรอง (ไม่ใส่ก็ได้)</label><input id="m2" value="${esc(S.model2)}" placeholder="เว้นว่างได้"></div><button class="pb" onclick="S.key=$('k').value.trim();S.model=$('m').value.trim()||'gemini-3.5-flash';S.model2=$('m2').value.trim();save();home()">บันทึก</button><button class="db" onclick="personas()">ตัวตนของฉัน (ผู้ใช้)</button>`;
 }
 
-const F=[['n','name'],['ag','age'],['jb','job'],['tg','tags'],['tl','tagline'],['nt','note'],['it','intro'],['pe','persona'],['sc','scene'],['gr','greet'],['up','userp'],['st','style'],['lf','life']];
+function personas(){
+  cur=null;$('bar').style.display='none';$('main').style.background='';
+  hdr('ตัวตนของฉัน','home()','<button class="ib" onclick="pedit()">＋</button>');
+  $('main').innerHTML=(S.personas.map(p=>{const on=p.id===S.persona;return `<div class="card row" onclick="pedit('${p.id}')">${av(p,56)}<div style="flex:1"><b>${esc(p.name)}</b><div class="sub">${esc((p.note||p.about||'').slice(0,60))}</div></div><button class="ob${on?' on':''}" style="flex:none;padding:8px 12px" onclick="event.stopPropagation();usep('${p.id}')">${on?'ใช้อยู่':'ใช้'}</button></div>`}).join('')||'<p class="sub">ยังไม่มีตัวตน กด ＋ เพื่อสร้าง</p>')+'<p class="sub">ตัวตนที่ "ใช้อยู่" จะใช้กับทุกตัวละคร (ตั้งแยกรายตัวละครได้ตอนกด ✎ แก้ตัวละคร)</p>';
+}
+function usep(id){S.persona=id;save();personas()}
+
+function pedit(id){
+  D=id?{...S.personas.find(x=>x.id===id)}:{gender:''};PID=id||'';
+  $('bar').style.display='none';$('main').style.background='';
+  hdr(id?'แก้ตัวตน':'สร้างตัวตน','personas()','');
+  $('main').innerHTML=`<label style="margin-top:0">ชื่อของคุณ *</label><input id="pn" value="${esc(D.name)}" placeholder="กรอกชื่อ">`
+   +`<label>หมายเหตุ (เห็นเฉพาะคุณ ไม่ส่งให้ AI)</label><input id="pnt" value="${esc(D.note)}" placeholder="เช่น เวอร์ชันมิติ A">`
+   +`<label>รูปภาพตัวตน</label><div id="avp" class="pick" style="width:150px;height:150px;border-radius:50%" onclick="pick('avatar',256)"></div>`
+   +`<label>เพศ</label><div class="gs"><button class="ob" id="g-ชาย" onclick="sg('ชาย')">ชาย</button><button class="ob" id="g-หญิง" onclick="sg('หญิง')">หญิง</button><button class="ob" id="g-อื่นๆ" onclick="sg('อื่นๆ')">อื่นๆ</button></div>`
+   +`<label>เกี่ยวกับฉัน</label><textarea id="pab" rows="12" placeholder="เขียนทุกอย่างที่ต้องการให้ตัวละครรู้เกี่ยวกับคุณ เช่น มาจากเรื่อง/มิติไหน พลัง รูปร่างหน้าตา นิสัย ประวัติ (AI อาจไม่รู้จักตัวละครที่ไม่ดัง ใส่รายละเอียดเองจะแม่นกว่า)">${esc(D.about)}</textarea>`
+   +`<div><button class="chip" onclick="addf('pab','อายุ: ')">+ อายุ</button><button class="chip" onclick="addf('pab','ลักษณะ: ')">+ ลักษณะ</button><button class="chip" onclick="addf('pab','บุคลิก: ')">+ บุคลิก</button><button class="chip" onclick="addf('pab','ที่มา: ')">+ ที่มา</button><button class="chip" onclick="addf('pab','พลัง: ')">+ พลัง</button><button class="chip" onclick="addf('pab','ประวัติ: ')">+ ประวัติ</button></div>`
+   +`<div class="pbar"><button class="pb" onclick="psave()">${id?'บันทึก':'สร้าง'}</button>`+(id?`<button class="rb" onclick="pdel('${id}')">ลบตัวตนนี้</button>`:'')+`</div>`;
+  paint();
+}
+function addf(id,t){const e=$(id);const v=e.value;e.value=v+(v&&!v.endsWith('\n')?'\n':'')+t;e.focus()}
+function psave(){
+  D.name=$('pn').value.trim();D.note=$('pnt').value.trim();D.about=$('pab').value.trim();
+  if(!D.name){alert('ใส่ชื่อก่อน');$('pn').focus();return}
+  if(PID){const i=S.personas.findIndex(x=>x.id===PID);S.personas[i]={...S.personas[i],...D}}
+  else{const id='p'+Date.now().toString(36);S.personas.push({...D,id});if(!S.persona)S.persona=id}
+  if(save())personas();
+}
+function pdel(id){
+  if(!confirm('ลบตัวตนนี้?'))return;
+  S.personas=S.personas.filter(x=>x.id!==id);
+  if(S.persona===id)S.persona=S.personas[0]?S.personas[0].id:'';
+  S.chars.forEach(c=>{if(c.pid===id)c.pid=''});
+  save();personas();
+}
+
+const F=[['n','name'],['ag','age'],['jb','job'],['tg','tags'],['tl','tagline'],['nt','note'],['it','intro'],['pe','persona'],['sc','scene'],['gr','greet'],['up','userp'],['st','style'],['lf','life'],['pp','pid']];
 
 function edit(id){
   D=id?{...S.chars.find(x=>x.id===id)}:{gender:''};EID=id||'';
@@ -88,6 +127,7 @@ function edit(id){
   hdr(id?'แก้ตัวละคร':'สร้างตัวละคร','home()','');
   const fl=(i,k,l,r,ph)=>`<label>${l}</label>`+(r?`<textarea id="${i}" rows="${r}" placeholder="${ph||''}">${esc(D[k])}</textarea>`:`<input id="${i}" value="${esc(D[k])}" placeholder="${ph||''}">`);
   const chips=(i)=>`<div><button class="chip" onclick="ins('${i}','*action*')">*action*</button><button class="chip" onclick="ins('${i}','{{user}}')">{{user}}</button><button class="chip" onclick="ins('${i}','{{char}}')">{{char}}</button></div>`;
+  const sel=`<label>ตัวตนของฉันที่ใช้กับตัวละครนี้</label><select id="pp"><option value="">ใช้ตัวตนหลัก</option>${S.personas.map(p=>`<option value="${p.id}"${D.pid===p.id?' selected':''}>${esc(p.name)}</option>`).join('')}</select>`;
   $('main').innerHTML=
    `<details open><summary>การตั้งค่าพื้นฐาน (1/5)</summary>`+fl('n','name','ชื่อตัวละคร *',0,'กรอกชื่อตัวละคร')
    +`<label>อวาตาร์</label><div id="avp" class="pick" style="width:150px;height:150px;border-radius:50%" onclick="pick('avatar',256)"></div>`
@@ -99,7 +139,7 @@ function edit(id){
    +`<details open><summary>ข้อมูลสาธารณะ (2/5)</summary>`+fl('it','intro','เทมเพลต',5,'บทนำน่าดึงดูดว่าตัวละครนี้คือใคร')+`</details>`
    +`<details open><summary>บุคลิกภาพ (3/5)</summary>`+fl('pe','persona','เทมเพลต',8,'อธิบายบุคลิกภาพ ชอบ/ไม่ชอบ ความสัมพันธ์กับผู้ใช้ ความลับ ฯลฯ')+`</details>`
    +`<details open><summary>บทสนทนาเปิดเรื่อง (4/5)</summary>`+fl('sc','scene','ฉากหลัง',4,'เวลา สถานที่ และบรรยากาศของฉาก')+fl('gr','greet','ประโยคแรก *',5,'ให้ตัวละครกล่าวประโยคแรกในบทบาทของตนเอง')+chips('gr')+`</details>`
-   +`<details open><summary>การตั้งค่าขั้นสูง (5/5)</summary>`+fl('up','userp','ตัวตนของผู้ใช้',3,'อธิบายตัวตนของคุณในเรื่อง')+fl('st','style','สไตล์การพูด',4,'รูปแบบการพูด คำติดปาก โทนการสื่อสาร')+fl('lf','life','ประสบการณ์ชีวิต',4,'เหตุการณ์สำคัญในอดีตที่ส่งผลต่อตัวละคร')+`</details>`
+   +`<details open><summary>การตั้งค่าขั้นสูง (5/5)</summary>`+sel+fl('up','userp','ข้อมูลเพิ่มเติมของผู้ใช้ในเรื่องนี้',3,'ไม่บังคับ')+fl('st','style','สไตล์การพูด',4,'รูปแบบการพูด คำติดปาก โทนการสื่อสาร')+fl('lf','life','ประสบการณ์ชีวิต',4,'เหตุการณ์สำคัญในอดีตที่ส่งผลต่อตัวละคร')+`</details>`
    +`<div class="pbar"><button class="pb" onclick="saveChar()">${id?'บันทึก':'สร้าง'}</button>`+(id?`<button class="db" onclick="dup('${id}')">ทำสำเนา (พร้อมแชทเก่า)</button><button class="rb" onclick="delChar('${id}')">ลบตัวละคร</button>`:'')+`</div>`;
   paint();
 }
@@ -174,21 +214,23 @@ function reset(){
 }
 
 function sys(c){
-  const u=S.user||'ผู้ใช้';
+  const p=P(c),u=p.name||'ผู้ใช้';
   return rp([
     `คุณคือตัวละครชื่อ ${c.name} กำลังสนทนากับ ${u}`,
     c.gender&&'เพศ: '+c.gender,c.age&&'อายุ: '+c.age,c.job&&'อาชีพ: '+c.job,
     c.intro&&'ข้อมูลทั่วไป: '+c.intro,c.persona&&'บุคลิกภาพ: '+c.persona,
     c.style&&'สไตล์การพูด: '+c.style,c.life&&'ประสบการณ์ชีวิต: '+c.life,
-    c.scene&&'ฉากหลังของเรื่อง: '+c.scene,c.userp&&`ตัวตนของ ${u}: `+c.userp,
+    c.scene&&'ฉากหลังของเรื่อง: '+c.scene,
+    (p.gender||p.about)&&`ข้อมูลของ ${u} (ผู้ใช้ที่คุณกำลังคุยด้วย ไม่ใช่ตัวคุณ)`+(p.gender?` เพศ: ${p.gender}`:'')+(p.about?`\n${p.about}`:''),
+    c.userp&&`ข้อมูลเพิ่มเติมของ ${u} ในเรื่องนี้: `+c.userp,
     c.greet&&'ประโยคแรกที่คุณพูดเปิดแชทนี้: '+c.greet,
-    'กติกา: ตอบในบทบาทตัวละครนี้ตลอด ห้ามหลุดบทหรือบอกว่าเป็น AI จำเรื่องที่คุยกันมาและตอบให้ต่อเนื่อง ใช้ *ข้อความในดอกจัน* เขียนท่าทางหรือการกระทำ ตอบความยาวพอเหมาะแบบโรลเพลย์แชท ใช้ภาษาเดียวกับที่ผู้ใช้พิมพ์'
+    'กติกา: ตอบในบทบาทตัวละครนี้ตลอด ห้ามหลุดบทหรือบอกว่าเป็น AI จำเรื่องที่คุยกันมาและตอบให้ต่อเนื่อง ข้อมูลของผู้ใช้ที่ระบุไว้ให้ถือเป็นความจริงในเรื่อง แม้เป็นตัวละครหรือมิติที่คุณไม่รู้จัก ห้ามเดาเพิ่มที่ขัดกับข้อมูลนั้น ใช้ *ข้อความในดอกจัน* เขียนท่าทางหรือการกระทำ ตอบความยาวพอเหมาะแบบโรลเพลย์แชท ใช้ภาษาเดียวกับที่ผู้ใช้พิมพ์'
   ].filter(Boolean).join('\n'),c);
 }
 
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 function errTh(s){
-  if(s===404)return 'ไม่พบโมเดลนี้ (404) ชื่ออาจพิมพ์ผิดหรือ key ยังใช้ไม่ได้';
+  if(s===404)return 'ไม่พบโมเดลนี้ (404) ชื่ออาจผิด หรือโมเดลถูกปิดแล้ว';
   if(s===429)return 'โควตาโมเดลนี้หมดชั่วคราว (429)';
   if(s===503||s===500)return 'เซิร์ฟเวอร์ Google ยุ่ง ('+s+')';
   if(s===400||s===403)return 'คำขอหรือ key ไม่ถูกต้อง ('+s+')';
