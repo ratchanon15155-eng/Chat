@@ -38,27 +38,28 @@ summary{font-weight:bold;font-size:17px;padding:14px 0}
 .intro h2{margin:10px 0 6px}
 .pills span{display:inline-block;border:1px solid var(--p);border-radius:12px;padding:4px 12px;margin:3px;font-size:14px}
 .bub{max-width:88%;padding:10px 14px;border-radius:16px;margin:8px 0;white-space:pre-wrap;line-height:1.5}
+.bub img{max-width:100%;border-radius:10px;display:block;margin-bottom:6px}
 .b{background:rgba(32,32,34,.93)}
 .u{background:rgba(217,101,127,.95);margin-left:auto}
-#bar{display:flex;gap:8px;padding:10px;background:#161617;align-items:center}
-#bar input{margin:0;flex:1;border-radius:22px;padding:12px 16px}
-.send{background:none;color:var(--p);font-size:28px;padding:0 6px}
+#bar{display:flex;flex-wrap:wrap;gap:8px;padding:10px;background:#161617;align-items:center}
+#bar input{margin:0;flex:1;min-width:0;border-radius:22px;padding:12px 16px}
+.send{background:none;color:var(--p);font-size:26px;padding:0 6px}
 .pbar{position:sticky;bottom:-12px;background:linear-gradient(transparent,var(--bg) 30%);padding:14px 0 4px}
 </style>
 </head>
 <body>
 <header><span id="hl"></span><div id="t"></div><span id="hb"></span></header>
 <div id="main"></div>
-<div id="bar" style="display:none"><input id="in" placeholder="พิมพ์ข้อความ..."><button class="send" onclick="send()">➤</button></div>
+<div id="bar" style="display:none"><div id="prev" style="display:none;width:100%"></div><button class="send" onclick="pickImg()">🖼</button><input id="in" placeholder="พิมพ์ข้อความ..."><button class="send" onclick="send()">➤</button></div>
 <script>
 let S;try{S=JSON.parse(localStorage.getItem('cc')||'{}')}catch(e){S={}}
 S.chars=S.chars||[];S.chats=S.chats||{};S.key=S.key||'';S.model=S.model||'gemini-3.5-flash';S.model2=S.model2||'';S.user=S.user||'';
 S.personas=S.personas||[];S.persona=S.persona||'';
 if(!S.personas.length&&S.user){S.personas.push({id:'p0',name:S.user,note:'',gender:'',about:'',avatar:''});S.persona='p0'}
 const MEM=100;
-function save(){try{localStorage.setItem('cc',JSON.stringify(S));return true}catch(e){alert('บันทึกไม่ได้ พื้นที่เต็ม ลองใช้รูปที่เล็กลง');return false}}
+function save(){try{localStorage.setItem('cc',JSON.stringify(S));return true}catch(e){alert('บันทึกไม่ได้ พื้นที่เต็ม ลองใช้รูปที่เล็กลงหรือลบแชทเก่า');return false}}
 const $=id=>document.getElementById(id);
-let cur=null,D={},EID='',PID='',busy=false;
+let cur=null,D={},EID='',PID='',busy=false,IMG='',IMGT='';
 function esc(t){return String(t==null?'':t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 function fmt(t){return esc(t).replace(/\*(.+?)\*/g,'<i style="opacity:.75">$1</i>')}
 function P(c){const id=(c&&c.pid)||S.persona;return S.personas.find(x=>x.id===id)||S.personas.find(x=>x.id===S.persona)||{}}
@@ -71,7 +72,34 @@ function hdr(t,back,btns,avh){
   $('hb').innerHTML=btns||'';
 }
 
+function shrink(img,max,q){
+  const s=Math.min(1,max/Math.max(img.width,img.height));
+  const cv=document.createElement('canvas');cv.width=Math.round(img.width*s);cv.height=Math.round(img.height*s);
+  const x=cv.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,cv.width,cv.height);x.drawImage(img,0,0,cv.width,cv.height);
+  return cv.toDataURL('image/jpeg',q);
+}
+function pickImg(){
+  const f=document.createElement('input');f.type='file';f.accept='image/*';
+  f.onchange=()=>{
+    const file=f.files[0];if(!file)return;
+    const img=new Image(),u=URL.createObjectURL(file);
+    img.onload=()=>{IMG=shrink(img,1024,.8);IMGT=shrink(img,220,.6);URL.revokeObjectURL(u);showPrev()};
+    img.onerror=()=>{alert('เปิดรูปนี้ไม่ได้');URL.revokeObjectURL(u)};
+    img.src=u;
+  };
+  f.click();
+}
+function showPrev(){
+  const p=$('prev');
+  if(!IMGT){p.style.display='none';p.innerHTML='';return}
+  p.style.display='block';
+  p.innerHTML=`<span style="position:relative;display:inline-block"><img src="${IMGT}" style="height:72px;border-radius:10px;display:block"><button onclick="clrImg()" style="position:absolute;top:-6px;right:-6px;background:#000;color:#fff;border-radius:50%;width:22px;height:22px;font-size:12px;padding:0">✕</button></span> <button class="chip" onclick="tag()">#การกระทำดั่งในภาพ</button>`;
+}
+function clrImg(){IMG='';IMGT='';showPrev()}
+function tag(){const i=$('in');if(!i.value.startsWith('#การกระทำดั่งในภาพ'))i.value='#การกระทำดั่งในภาพ '+i.value;i.focus()}
+
 function home(){
+  clrImg();
   cur=null;$('bar').style.display='none';$('main').style.background='';
   hdr('ตัวละคร','','<button class="ib" onclick="edit()">＋</button><button class="ib" onclick="personas()">👤</button><button class="ib" onclick="settings()">⚙</button>');
   $('main').innerHTML=S.chars.map(c=>`<div class="card row" onclick="openChat('${c.id}')">${av(c,56)}<div><b>${esc(c.name)}</b><div class="sub">${esc((c.tagline||c.persona||'').slice(0,80))}</div></div></div>`).join('')||'<p class="sub">ยังไม่มีตัวละคร กด ＋ มุมขวาบน</p>';
@@ -158,12 +186,7 @@ function pick(field,max){
   f.onchange=()=>{
     const file=f.files[0];if(!file)return;
     const img=new Image(),u=URL.createObjectURL(file);
-    img.onload=()=>{
-      const s=Math.min(1,max/Math.max(img.width,img.height));
-      const cv=document.createElement('canvas');cv.width=Math.round(img.width*s);cv.height=Math.round(img.height*s);
-      cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);
-      D[field]=cv.toDataURL('image/jpeg',.7);URL.revokeObjectURL(u);paint();
-    };
+    img.onload=()=>{D[field]=shrink(img,max,.7);URL.revokeObjectURL(u);paint()};
     img.src=u;
   };
   f.click();
@@ -203,8 +226,8 @@ function render(){
   const tags=(c.tags||'').split(/[,，]/).map(x=>x.trim());
   let h=`<div class="intro">${av(c,120)}<h2>${esc(c.name)}</h2><div class="pills">${[c.job,c.age,...tags].filter(Boolean).map(x=>`<span>${esc(x)}</span>`).join('')}</div>${c.tagline?`<div class="sub">${esc(c.tagline)}</div>`:''}</div>`;
   if(c.scene)h+=`<div class="bub b"><b>ฉากหลัง:</b> ${fmt(rp(c.scene,c))}</div>`;
-  h+=m.map(x=>`<div class="bub ${x.r==='user'?'u':'b'}">${fmt(x.t)}</div>`).join('');
-  $('main').innerHTML=h;$('bar').style.display='flex';
+  h+=m.map(x=>`<div class="bub ${x.r==='user'?'u':'b'}">${x.th?`<img src="${x.th}">`:''}${fmt(x.t)}</div>`).join('');
+  $('main').innerHTML=h;$('bar').style.display='flex';showPrev();
   $('main').scrollTop=$('main').scrollHeight;
 }
 
@@ -224,7 +247,8 @@ function sys(c){
     (p.gender||p.about)&&`ข้อมูลของ ${u} (ผู้ใช้ที่คุณกำลังคุยด้วย ไม่ใช่ตัวคุณ)`+(p.gender?` เพศ: ${p.gender}`:'')+(p.about?`\n${p.about}`:''),
     c.userp&&`ข้อมูลเพิ่มเติมของ ${u} ในเรื่องนี้: `+c.userp,
     c.greet&&'ประโยคแรกที่คุณพูดเปิดแชทนี้: '+c.greet,
-    'กติกา: ตอบในบทบาทตัวละครนี้ตลอด ห้ามหลุดบทหรือบอกว่าเป็น AI จำเรื่องที่คุยกันมาและตอบให้ต่อเนื่อง ข้อมูลของผู้ใช้ที่ระบุไว้ให้ถือเป็นความจริงในเรื่อง แม้เป็นตัวละครหรือมิติที่คุณไม่รู้จัก ห้ามเดาเพิ่มที่ขัดกับข้อมูลนั้น ใช้ *ข้อความในดอกจัน* เขียนท่าทางหรือการกระทำ ตอบความยาวพอเหมาะแบบโรลเพลย์แชท ใช้ภาษาเดียวกับที่ผู้ใช้พิมพ์'
+    'กติกา: ตอบในบทบาทตัวละครนี้ตลอด ห้ามหลุดบทหรือบอกว่าเป็น AI จำเรื่องที่คุยกันมาและตอบให้ต่อเนื่อง ข้อมูลของผู้ใช้ที่ระบุไว้ให้ถือเป็นความจริงในเรื่อง แม้เป็นตัวละครหรือมิติที่คุณไม่รู้จัก ห้ามเดาเพิ่มที่ขัดกับข้อมูลนั้น ใช้ *ข้อความในดอกจัน* เขียนท่าทางหรือการกระทำ ตอบความยาวพอเหมาะแบบโรลเพลย์แชท ใช้ภาษาเดียวกับที่ผู้ใช้พิมพ์',
+    `เรื่องรูปภาพ: ถ้าผู้ใช้แนบรูปมากับข้อความ ให้ดูรูปนั้นประกอบ ถ้าข้อความมีแท็ก #การกระทำดั่งในภาพ ให้ถือว่า ${u} กำลังทำท่าทาง การกระทำ หรืออยู่ในสถานที่/บรรยากาศแบบที่เห็นในรูป ให้เล่าสิ่งนั้นเป็นเหตุการณ์จริงในเรื่อง แล้วตอบสนองในบทบาทของคุณ ห้ามบรรยายว่ากำลังดูรูปภาพ`
   ].filter(Boolean).join('\n'),c);
 }
 
@@ -244,42 +268,22 @@ async function callG(model,body){
 
 async function send(){
   if(busy)return;
-  const i=$('in');const t=i.value.trim();if(!t)return;
+  const i=$('in');let t=i.value.trim();
+  if(!t&&IMG)t='#การกระทำดั่งในภาพ';
+  if(!t)return;
   if(!S.key){alert('ใส่ API key ที่ปุ่ม ⚙ หน้าแรกก่อน');return}
   busy=true;
   const id=cur,c=cc(),m=S.chats[id];
-  m.push({r:'user',t});i.value='';
+  const img=IMG,th=IMGT;
+  m.push({r:'user',t,th:th||undefined});i.value='';clrImg();
   m.push({r:'model',t:'...'});render();
   let out='',ok=false;const errs=[];
   try{
     const hist=m.slice(0,-1).slice(-MEM);
     while(hist.length&&hist[0].r==='model')hist.shift();
-    const body={systemInstruction:{parts:[{text:sys(c)}]},contents:hist.map(x=>({role:x.r,parts:[{text:x.t}]}))};
-    const models=[S.model,S.model2].filter((x,k,a)=>x&&a.indexOf(x)===k);
-    for(const mod of models){
-      for(let n=0;n<2;n++){
-        const {r,j}=await callG(mod,body);
-        if(r.ok){
-          const txt=((j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts)||[]).map(p=>p.text||'').join('');
-          if(txt){out=txt;ok=true}else{errs.push(mod+': ไม่มีคำตอบ')}
-          break;
-        }
-        errs.push(mod+': '+errTh(r.status)+((j.error&&j.error.message)?' - '+j.error.message.slice(0,100):''));
-        if(r.status===503&&n===0){await wait(2500);continue}
-        break;
-      }
-      if(ok)break;
-    }
-    if(!ok)out=errs.join('\n');
-  }catch(e){out='เชื่อมต่อไม่สำเร็จ: '+e.message}
-  if(ok){m[m.length-1]={r:'model',t:out}}
-  else{m.pop();m.pop()}
-  save();busy=false;
-  if(cur===id){render();if(!ok){$('in').value=t;alert(out)}}
-}
-
-$('in').addEventListener('keydown',e=>{if(e.key==='Enter')send()});
-home();
-</script>
-</body>
-  </html>
+    const contents=hist.map((x,k)=>{
+      const last=k===hist.length-1;
+      const parts=[];
+      if(last&&img)parts.push({inline_data:{mime_type:'image/jpeg',data:img.split(',')[1]}});
+      parts.push({text:x.t+(x.th&&!(last&&img)?'\n[ผู้ใช้แนบรูปภาพมาในข้อความนี้]':'')});
+      return {role
