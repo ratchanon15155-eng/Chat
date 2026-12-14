@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ตรวจแอป</title>
+<style>body{background:#111;color:#eee;font:15px sans-serif;padding:14px}pre{white-space:pre-wrap;word-break:break-all;background:#222;padding:10px;border-radius:8px}button{padding:10px 14px;border-radius:8px;border:0;background:#f0879f;color:#fff;margin:4px 4px 4px 0;font-size:15px}</style></head><body>
+<h3>ตรวจแอป</h3><pre id="o">กำลังตรวจ...</pre>
+<button onclick="cp()">คัดลอกข้อมูลสำรอง</button>
+<script>
+var out=[];function L(x){out.push(x);document.getElementById('o').textContent=out.join('\n')}
+L('1) JS ทำงาน ✅');
+L('เบราว์เซอร์: '+navigator.userAgent);
+try{
+  var v=localStorage.getItem('cc');
+  L('2) localStorage อ่านได้ ✅ ขนาดข้อมูล '+(v?v.length:0)+' ตัวอักษร');
+  try{var s=JSON.parse(v||'{}');L('3) ข้อมูลอ่านได้ ✅ จำนวนตัวละคร: '+(s&&Array.isArray(s.chars)?s.chars.length:'รูปแบบผิด'))}
+  catch(e){L('3) ข้อมูลเสีย ❌ '+e.message)}
+}catch(e){L('2) localStorage ใช้ไม่ได้ ❌ '+e.message)}
+fetch('index.html?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){
+  L('4) ไฟล์ index.html บนเว็บ: '+t.length+' ตัวอักษร');
+  L('   มีตัวดักข้อผิดพลาด (window.onerror): '+(t.indexOf('window.onerror')>-1?'มี ✅':'ไม่มี ❌ (เป็นไฟล์เก่า)'));
+  L('   ลงท้ายด้วย </html>: '+(t.trim().slice(-7)==='</html>'?'ใช่ ✅':'ไม่ใช่ ❌ (ไฟล์ขาด)'));
+  var m=t.match(/<script>[\s\S]*?<\/script>/g)||[];
+  L('   จำนวนสคริปต์: '+m.length);
+  m.forEach(function(x,i){
+    var c=x.replace(/^<script>/,'').replace(/<\/script>$/,'');
+    try{new Function(c);L('   สคริปต์ '+(i+1)+': ไวยากรณ์ถูก ✅')}
+    catch(e){L('   สคริปต์ '+(i+1)+': ไวยากรณ์ผิด ❌ '+e.message)}
+  });
+  var f=document.createElement('iframe');
+  f.style.cssText='width:100%;height:320px;border:1px solid #555;margin-top:10px;background:#000';
+  f.onload=function(){
+    setTimeout(function(){
+      try{var d=f.contentDocument;var h=d.getElementById('t');L('5) ทดลองเปิดแอปในกรอบด้านล่าง หัวเว็บแสดง: "'+(h?h.textContent:'ไม่พบ')+'"')}
+      catch(e){L('5) อ่านกรอบไม่ได้ '+e.message)}
+    },500);
+  };
+  f.srcdoc=t;document.body.appendChild(f);
+}).catch(function(e){L('4) โหลด index.html ไม่ได้ ❌ '+e.message)});
+function cp(){var v=localStorage.getItem('cc')||'';navigator.clipboard.writeText(v).then(function(){alert('คัดลอกแล้ว')},function(){alert('คัดลอกไม่ได้')})}
+</script></body></html>
